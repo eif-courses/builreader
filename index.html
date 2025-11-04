@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Page 7 Extractor - Italian Postal Slips</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8f9ff;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f1ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8e9ff;
+            transform: scale(1.02);
+        }
+
+        .upload-area i {
+            font-size: 3em;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-input-label {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: transform 0.2s;
+        }
+
+        .file-input-label:hover {
+            transform: scale(1.05);
+        }
+
+        .file-name {
+            margin-top: 15px;
+            padding: 10px;
+            background: #e8e9ff;
+            border-radius: 5px;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            min-width: 150px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-info {
+            background: #0ea5e9;
+            color: white;
+        }
+
+        .btn-info:hover {
+            background: #0284c7;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .data-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .data-item {
+            background: #f8f9ff;
+            padding: 12px;
+            border-radius: 5px;
+            border-left: 4px solid #667eea;
+        }
+
+        .data-label {
+            font-size: 0.8em;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .data-value {
+            font-size: 1.1em;
+            color: #333;
+            font-weight: bold;
+            word-break: break-all;
+        }
+
+        .data-value.empty {
+            color: #ccc;
+            font-style: italic;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid #f5c6cb;
+        }
+
+        .message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #bee5eb;
+        }
+
+        .section {
+            margin-bottom: 25px;
+        }
+
+        .section-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table tr {
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .data-table td {
+            padding: 10px;
+        }
+
+        .data-table td:first-child {
+            font-weight: bold;
+            color: #667eea;
+            width: 40%;
+        }
+
+        .data-table td:last-child {
+            color: #333;
+            word-break: break-all;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9ff;
+        }
+
+        .copy-btn {
+            padding: 5px 10px;
+            font-size: 0.8em;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+
+        .copy-btn:hover {
+            background: #764ba2;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 10px 15px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            color: #999;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        footer {
+            text-align: center;
+            color: white;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            font-size: 0.9em;
+        }
+
+        .highlight {
+            background: #fff3cd;
+            padding: 2px 4px;
+            border-radius: 2px;
+        }
+
+        .date-section {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .date-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .date-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📄 PDF Page 7 Extractor</h1>
+            <p>Extract payment data from Italian postal slips (Bollettini)</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Upload Section -->
+            <div class="card">
+                <div class="card-header">
+                    📤 Upload PDF
+                </div>
+                <div class="card-body">
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">📎</div>
+                        <p><strong>Drag and drop your PDF here</strong></p>
+                        <p style="color: #999; margin-top: 10px; font-size: 0.9em;">or</p>
+                        <label for="fileInput" class="file-input-label">Browse Files</label>
+                        <input type="file" id="fileInput" accept=".pdf" />
+                    </div>
+
+                    <div id="fileName" class="file-name" style="display: none;"></div>
+
+                    <div class="buttons">
+                        <button class="btn-primary" id="extractBtn" style="display: none;">🔍 Extract Data</button>
+                        <button class="btn-info" id="downloadJsonBtn" style="display: none;">📥 JSON</button>
+                        <button class="btn-info" id="downloadCsvBtn" style="display: none;">📥 CSV</button>
+                    </div>
+
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        <p>Processing PDF...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Info Section -->
+            <div class="card">
+                <div class="card-header">
+                    ℹ️ Information
+                </div>
+                <div class="card-body">
+                    <div style="line-height: 1.8;">
+                        <p><strong>✓ Supported:</strong> A2A Energia invoices</p>
+                        <p><strong>✓ Format:</strong> 7+ page PDFs</p>
+                        <p><strong>✓ Extracts:</strong> Page 7 (postal slip)</p>
+
+                        <div style="margin-top: 20px; padding: 15px; background: #e8e9ff; border-radius: 5px;">
+                            <strong style="color: #667eea;">Data Extracted:</strong>
+                            <ul style="margin-top: 10px; margin-left: 20px;">
+                                <li>Invoice number & date</li>
+                                <li>Payment amount</li>
+                                <li>Customer info</li>
+                                <li>Banking details (IBAN, BIC)</li>
+                                <li>Payment codes</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Display Section -->
+        <div class="card" id="dataCard" style="display: none;">
+            <div class="card-header">
+                ✅ Extracted Data
+            </div>
+            <div class="card-body">
+                <div id="messages"></div>
+
+                <!-- Tabs -->
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab('preview')">👁️ Preview</button>
+                    <button class="tab" onclick="switchTab('json')">📋 JSON</button>
+                    <button class="tab" onclick="switchTab('table')">📊 Table</button>
+                </div>
+
+                <!-- Preview Tab -->
+                <div id="preview" class="tab-content active">
+                    <div id="previewContent"></div>
+                </div>
+
+                <!-- JSON Tab -->
+                <div id="json" class="tab-content">
+                    <pre id="jsonContent" style="background: #f5f5f5; padding: 15px; border-radius: 5px; overflow-x: auto;"></pre>
+                </div>
+
+                <!-- Table Tab -->
+                <div id="table" class="tab-content">
+                    <table class="data-table" id="dataTable"></table>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>🔒 Secure Processing • 📊 Real-time Extraction • 📥 Download Results</p>
+            <p style="margin-top: 10px; font-size: 0.8em;">PDF Page 7 Extractor v1.0</p>
+        </footer>
+    </div>
+
+    <script>
+        let currentFile = null;
+        let extractedData = null;
+
+        // =====================================================================
+        // File Upload Handling
+        // =====================================================================
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const loading = document.getElementById('loading');
+        const dataCard = document.getElementById('dataCard');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (!file.name.endsWith('.pdf')) {
+                showMessage('Only PDF files are allowed!', 'error');
+                return;
+            }
+
+            currentFile = file;
+            fileName.textContent = `📄 ${file.name}`;
+            fileName.style.display = 'block';
+
+            document.getElementById('extractBtn').style.display = 'inline-block';
+            document.getElementById('downloadJsonBtn').style.display = 'inline-block';
+            document.getElementById('downloadCsvBtn').style.display = 'inline-block';
+
+            showMessage(`File selected: ${file.name}`, 'info');
+        }
+
+        // =====================================================================
+        // Extract Data
+        // =====================================================================
+
+        document.getElementById('extractBtn').addEventListener('click', extractData);
+        document.getElementById('downloadJsonBtn').addEventListener('click', () => downloadData('json'));
+        document.getElementById('downloadCsvBtn').addEventListener('click', () => downloadData('csv'));
+
+        async function extractData() {
+            if (!currentFile) {
+                showMessage('Please select a PDF file first', 'error');
+                return;
+            }
+
+            loading.style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('file', currentFile);
+
+            try {
+                const response = await fetch('/api/extract', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                loading.style.display = 'none';
+
+                if (result.success) {
+                    extractedData = result.data;
+                    showMessage('✅ Data extracted successfully!', 'success');
+                    displayData(extractedData);
+                    dataCard.style.display = 'block';
+                } else {
+                    showMessage(`Extraction failed: ${result.errors.join(', ')}`, 'error');
+                }
+            } catch (error) {
+                loading.style.display = 'none';
+                showMessage(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function downloadData(format) {
+            if (!currentFile) {
+                showMessage('Please select a PDF file first', 'error');
+                return;
+            }
+
+            loading.style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('file', currentFile);
+
+            try {
+                const endpoint = format === 'json' ? '/api/download-json' : '/api/download-csv';
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `extracted_${currentFile.name.replace('.pdf', '')}.${format}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    showMessage(`✅ ${format.toUpperCase()} downloaded!`, 'success');
+                } else {
+                    showMessage('Download failed', 'error');
+                }
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+            }
+
+            loading.style.display = 'none';
+        }
+
+        // =====================================================================
+        // Display Data
+        // =====================================================================
+
+        function displayData(data) {
+            // Preview
+            displayPreview(data);
+
+            // JSON
+            document.getElementById('jsonContent').textContent = JSON.stringify(data, null, 2);
+
+            // Table
+            displayTable(data);
+        }
+
+        function displayPreview(data) {
+            let html = '';
+
+            // Invoice Section
+            html += `
+                <div class="section">
+                    <div class="section-title">📋 Invoice Information</div>
+                    <table class="data-table">
+                        <tr>
+                            <td>Supply Number (Fornitura)</td>
+                            <td><span class="highlight">${data.fornitura || 'N/A'}</span></td>
+                        </tr>
+                        <tr>
+                            <td>Invoice Number (Bolletta)</td>
+                            <td><span class="highlight">${data.bolletta || 'N/A'}</span></td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+
+            // Date Section
+            html += `
+                <div class="date-section">
+                    <div class="section-title" style="margin-bottom: 15px;">📅 Date Information</div>
+                    <div class="date-grid">
+                        <div class="data-item">
+                            <div class="data-label">Invoice Date (del)</div>
+                            <div class="data-value">${data.invoice_date || 'N/A'}</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Day</div>
+                            <div class="data-value">${data.invoice_day || 'N/A'}</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Month</div>
+                            <div class="data-value">${data.invoice_month || 'N/A'}</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Year</div>
+                            <div class="data-value">${data.invoice_year || 'N/A'}</div>
+                        </div>
+                    </div>
+                    <table class="data-table" style="margin-top: 15px;">
+                        <tr>
+                            <td>Payment Due Date (Scadenza)</td>
+                            <td>${data.payment_due_date || 'N/A'}</td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+
+            // Payment Section
+            html += `
+                <div class="section">
+                    <div class="section-title">💰 Payment Information</div>
+                    <table class="data-table">
+                        <tr>
+                            <td>Amount (€)</td>
+                            <td><span class="highlight">${data.amount || 'N/A'} €</span></td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+
+            // Customer Section
+            if (data.customer_name) {
+                html += `
+                    <div class="section">
+                        <div class="section-title">👤 Customer Information</div>
+                        <table class="data-table">
+                            <tr>
+                                <td>Name</td>
+                                <td>${data.customer_name || 'N/A'}</td>
+                            </tr>
+                            <tr>
+                                <td>Address</td>
+                                <td>${data.customer_address || 'N/A'}</td>
+                            </tr>
+                        </table>
+                    </div>
+                `;
+            }
+
+            // Banking Section
+            html += `
+                <div class="section">
+                    <div class="section-title">🏦 Banking Information</div>
+                    <table class="data-table">
+                        <tr>
+                            <td>Bank Name</td>
+                            <td>${data.bank_name || 'N/A'}</td>
+                        </tr>
+                        <tr>
+                            <td>IBAN</td>
+                            <td><code>${data.iban || 'N/A'}</code></td>
+                        </tr>
+                        <tr>
+                            <td>BIC</td>
+                            <td>${data.bic || 'N/A'}</td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+
+            // Payment Codes Section
+            html += `
+                <div class="section">
+                    <div class="section-title">🔢 Payment Codes & References</div>
+                    <table class="data-table">
+                        <tr>
+                            <td>Codice Cliente</td>
+                            <td><code>${data.codice_cliente || 'N/A'}</code></td>
+                        </tr>
+                        <tr>
+                            <td>SIA Code</td>
+                            <td>${data.sia_code || 'N/A'}</td>
+                        </tr>
+                        <tr>
+                            <td>Payment Reference</td>
+                            <td><code>${data.payment_reference || 'N/A'}</code></td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+
+            document.getElementById('previewContent').innerHTML = html;
+        }
+
+        function displayTable(data) {
+            let html = '<thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>';
+
+            for (const [key, value] of Object.entries(data)) {
+                if (key === 'extraction_time') continue;
+                const displayKey = key.replace(/_/g, ' ').toUpperCase();
+                const displayValue = value || '<span class="empty">N/A</span>';
+                html += `<tr><td>${displayKey}</td><td>${displayValue}</td></tr>`;
+            }
+
+            html += '</tbody>';
+            document.getElementById('dataTable').innerHTML = html;
+        }
+
+        // =====================================================================
+        // Tab Switching
+        // =====================================================================
+
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // Remove active from all buttons
+            document.querySelectorAll('.tab').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Show selected tab
+            document.getElementById(tabName).classList.add('active');
+
+            // Mark button as active
+            event.target.classList.add('active');
+        }
+
+        // =====================================================================
+        // Messages
+        // =====================================================================
+
+        function showMessage(message, type) {
+            const messagesDiv = document.getElementById('messages');
+            const messageEl = document.createElement('div');
+            messageEl.className = `message ${type} show`;
+            messageEl.textContent = message;
+            messagesDiv.appendChild(messageEl);
+
+            setTimeout(() => {
+                messageEl.remove();
+            }, 5000);
+        }
+
+        // Initial message
+        showMessage('👋 Welcome! Upload a PDF to get started', 'info');
+    </script>
+</body>
+</html>

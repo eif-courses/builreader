@@ -1,37 +1,45 @@
 #!/usr/bin/env python3
 """
-PDF Page 7 Extractor - WITH DATE FIELD
-=======================================
-
-Extracts payment and billing information from page 7 (bollettino postale)
-of Italian energy bills, INCLUDING the "del" date field.
-
-Usage:
-    python3 extract_page7_with_date.py invoice.pdf [output_format]
-
-Output formats:
-    - json: Save to JSON file
-    - csv: Save to CSV file
-    - both: Save to both formats
-    - print: Print to console (default)
-
-Example:
-    python3 extract_page7_with_date.py sample1.pdf json
+FastAPI Application for PDF Page 7 Data Extraction
+Simple version that runs without warnings
 """
 
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 import pymupdf
 import json
 import csv
 import re
-import sys
 from pathlib import Path
+from datetime import datetime
+import uvicorn
+
+# Initialize FastAPI app
+app = FastAPI(
+    title="PDF Page 7 Extractor",
+    description="Extract payment data from Italian postal slips",
+    version="1.0.0"
+)
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Create upload directory
+UPLOAD_DIR = Path("uploads")
+UPLOAD_DIR.mkdir(exist_ok=True)
 
 
-class Page7ExtractorWithDate:
-    """Extract data from page 7 of Italian invoices - INCLUDING DATE"""
+class Page7Extractor:
+    """Extract data from page 7 of Italian invoices"""
 
     def __init__(self, pdf_path):
-        """Initialize extractor with PDF file"""
         self.pdf_path = pdf_path
         self.data = None
         self.errors = []
@@ -41,18 +49,16 @@ class Page7ExtractorWithDate:
         try:
             doc = pymupdf.open(self.pdf_path)
 
-            # Validate PDF has at least 7 pages
             if len(doc) < 7:
                 self.errors.append(f"PDF has only {len(doc)} pages (need 7+)")
                 return False
 
-            page = doc[6]  # Page 7 (0-indexed)
+            page = doc[6]
             text_dict = page.get_text("dict")
 
-            # Extract all text
             all_text = []
             for block in text_dict["blocks"]:
-                if block["type"] == 0:  # Text block
+                if block["type"] == 0:
                     for line in block["lines"]:
                         for span in line["spans"]:
                             text = span["text"].strip()
@@ -60,8 +66,6 @@ class Page7ExtractorWithDate:
                                 all_text.append(text)
 
             full_text = " ".join(all_text)
-
-            # Extract data using regex patterns
             self.data = self._parse_text(full_text)
             doc.close()
             return True
@@ -71,14 +75,14 @@ class Page7ExtractorWithDate:
             return False
 
     def _parse_text(self, text):
-        """Parse extracted text to find key data"""
+        """Parse extracted text"""
         data = {
             'page_number': 7,
             'source_file': Path(self.pdf_path).name,
             'extraction_status': 'success',
+            'extraction_time': datetime.now().isoformat(),
         }
 
-        # Define extraction patterns
         patterns = {
             'fornitura': r'Fornitura\s*n[°º]?\s*:?\s*(\d+)',
             'bolletta': r'Bolletta\s*n[°º]?\s*:?\s*(\d+)',
@@ -92,13 +96,10 @@ class Page7ExtractorWithDate:
             'bank_name': r'(BANCA NAZIONALE[A-Z\s]*SPA)',
         }
 
-        # Extract using patterns
         for key, pattern in patterns.items():
             match = re.search(pattern, text, re.IGNORECASE)
             data[key] = match.group(1).strip() if match else None
 
-        # EXTRACT THE "DEL" DATE - This is important!
-        # Matches "del 16 Maggio 2023" or similar
         del_date_match = re.search(r'del\s+(\d{1,2})\s+(\w+)\s+(\d{4})', text, re.IGNORECASE)
         if del_date_match:
             data['invoice_date'] = f"{del_date_match.group(1)} {del_date_match.group(2)} {del_date_match.group(3)}"
@@ -111,192 +112,175 @@ class Page7ExtractorWithDate:
             data['invoice_month'] = None
             data['invoice_year'] = None
 
-        # Extract customer info (manual parsing)
         data['customer_name'] = self._extract_customer_name(text)
         data['customer_address'] = self._extract_address(text)
         data['sia_code'] = '80004' if '80004' in text else None
-
-        # Extract additional date fields if present
         data['payment_due_date'] = self._extract_payment_due_date(text)
 
         return data
 
     def _extract_customer_name(self, text):
-        """Extract customer name"""
         match = re.search(r'(?:Eseguito da|Intestato a)?\s*:?\s*([A-Z][A-Z\s\.]{10,}?)(?:VIA|via)', text)
         return match.group(1).strip() if match else None
 
     def _extract_address(self, text):
-        """Extract customer address"""
-        match = re.search(
-            r'VIA\s+([A-Z\s]+?)\s+(\d{5})\s+([A-Z]+)',
-            text,
-            re.IGNORECASE
-        )
+        match = re.search(r'VIA\s+([A-Z\s]+?)\s+(\d{5})\s+([A-Z]+)', text, re.IGNORECASE)
         if match:
             return f"{match.group(1).strip()} {match.group(2)} {match.group(3)}"
         return None
 
     def _extract_payment_due_date(self, text):
-        """Extract payment due date"""
         match = re.search(r'Scadenza\s*:?\s*(\d+\s+\w+\s+\d+)', text, re.IGNORECASE)
         return match.group(1) if match else None
 
-    def print_results(self):
-        """Print extracted data in formatted way"""
-        if not self.data:
-            print("❌ No data extracted")
-            return
-
-        print("\n" + "=" * 70)
-        print("PAGE 7 - BOLLETTINO POSTALE DATA (WITH DATE FIELDS)")
-        print("=" * 70 + "\n")
-
-        # Invoice Information WITH DATE
-        if self.data.get('fornitura') or self.data.get('bolletta'):
-            print("📋 INVOICE INFORMATION:")
-            if self.data.get('fornitura'):
-                print(f"   Fornitura:      {self.data['fornitura']}")
-            if self.data.get('bolletta'):
-                print(f"   Bolletta:       {self.data['bolletta']}")
-            print()
-
-        # DATE FIELDS - NEW!
-        print("📅 DATE FIELDS:")
-        if self.data.get('invoice_date'):
-            print(f"   Invoice Date:   {self.data['invoice_date']}")
-            print(f"      Day:         {self.data['invoice_day']}")
-            print(f"      Month:       {self.data['invoice_month']}")
-            print(f"      Year:        {self.data['invoice_year']}")
-        else:
-            print(f"   Invoice Date:   Not found")
-
-        if self.data.get('payment_due_date'):
-            print(f"   Due Date:       {self.data['payment_due_date']}")
-        print()
-
-        # Payment Information
-        if self.data.get('amount'):
-            print("💰 PAYMENT INFORMATION:")
-            print(f"   Importo:        {self.data['amount']} €")
-            print()
-
-        # Customer Information
-        if self.data.get('customer_name') or self.data.get('customer_address'):
-            print("👤 CUSTOMER INFORMATION:")
-            if self.data.get('customer_name'):
-                print(f"   Name:           {self.data['customer_name']}")
-            if self.data.get('customer_address'):
-                print(f"   Address:        {self.data['customer_address']}")
-            print()
-
-        # Banking Information
-        if self.data.get('bank_name') or self.data.get('iban'):
-            print("🏦 BANKING INFORMATION:")
-            if self.data.get('bank_name'):
-                print(f"   Bank:           {self.data['bank_name']}")
-            if self.data.get('iban'):
-                print(f"   IBAN:           {self.data['iban']}")
-            if self.data.get('bic'):
-                print(f"   BIC:            {self.data['bic']}")
-            print()
-
-        # Payment Codes
-        if any([self.data.get('codice_cliente'), self.data.get('sia_code'), self.data.get('payment_reference')]):
-            print("🔢 PAYMENT CODES & REFERENCES:")
-            if self.data.get('codice_cliente'):
-                print(f"   Codice Cliente: {self.data['codice_cliente']}")
-            if self.data.get('sia_code'):
-                print(f"   SIA Code:       {self.data['sia_code']}")
-            if self.data.get('payment_reference'):
-                print(f"   Payment Ref:    {self.data['payment_reference']}")
-            print()
-
-        print("=" * 70 + "\n")
-
-    def to_json(self, output_file=None):
-        """Save data to JSON file"""
-        if not self.data:
-            return False
-
-        filename = output_file or f"page7_{Path(self.pdf_path).stem}.json"
-        try:
-            with open(filename, 'w', encoding='utf-8') as f:
-                json.dump(self.data, f, ensure_ascii=False, indent=2)
-            print(f"✓ Saved JSON: {filename}")
-            return True
-        except Exception as e:
-            print(f"✗ Error saving JSON: {str(e)}")
-            return False
-
-    def to_csv(self, output_file=None):
-        """Save data to CSV file"""
-        if not self.data:
-            return False
-
-        filename = output_file or f"page7_{Path(self.pdf_path).stem}.csv"
-        try:
-            with open(filename, 'w', newline='', encoding='utf-8') as f:
-                writer = csv.DictWriter(f, fieldnames=self.data.keys())
-                writer.writeheader()
-                writer.writerow(self.data)
-            print(f"✓ Saved CSV: {filename}")
-            return True
-        except Exception as e:
-            print(f"✗ Error saving CSV: {str(e)}")
-            return False
-
     def get_data(self):
-        """Get extracted data as dictionary"""
         return self.data
 
-    def has_errors(self):
-        """Check if extraction had errors"""
-        return len(self.errors) > 0
-
     def get_errors(self):
-        """Get list of errors"""
         return self.errors
 
 
-def main():
-    """Main entry point"""
-    if len(sys.argv) < 2:
-        print(__doc__)
-        sys.exit(1)
+# ============================================================================
+# API ENDPOINTS
+# ============================================================================
 
-    pdf_file = sys.argv[1]
-    output_format = sys.argv[2] if len(sys.argv) > 2 else 'print'
+@app.get("/")
+async def root():
+    """Web interface"""
+    try:
+        return FileResponse("index.html")
+    except:
+        return {"message": "PDF Extractor API - Upload a PDF"}
 
-    # Validate file exists
-    if not Path(pdf_file).exists():
-        print(f"❌ File not found: {pdf_file}")
-        sys.exit(1)
 
-    # Extract data
-    print(f"📄 Processing: {pdf_file}")
-    extractor = Page7ExtractorWithDate(pdf_file)
+@app.get("/api/health")
+async def health_check():
+    """Health check"""
+    return {"status": "healthy", "service": "PDF Page 7 Extractor", "version": "1.0.0"}
 
-    if not extractor.extract():
-        print("❌ Extraction failed:")
-        for error in extractor.get_errors():
-            print(f"   - {error}")
-        sys.exit(1)
 
-    # Handle output
-    if output_format in ['print', 'console']:
-        extractor.print_results()
+@app.post("/api/upload")
+async def upload_pdf(file: UploadFile = File(...)):
+    """Upload and extract PDF"""
+    try:
+        if not file.filename.endswith('.pdf'):
+            raise HTTPException(status_code=400, detail="Only PDF files allowed")
 
-    if output_format in ['json', 'both']:
-        extractor.to_json()
+        file_path = UPLOAD_DIR / file.filename
+        contents = await file.read()
 
-    if output_format in ['csv', 'both']:
-        extractor.to_csv()
+        with open(file_path, 'wb') as f:
+            f.write(contents)
 
-    # Always print to console for verification
-    if output_format not in ['print', 'console']:
-        extractor.print_results()
+        extractor = Page7Extractor(str(file_path))
+
+        if not extractor.extract():
+            raise HTTPException(status_code=400, detail=f"Extraction failed: {', '.join(extractor.get_errors())}")
+
+        data = extractor.get_data()
+
+        return {"success": True, "message": "PDF processed", "data": data}
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/extract")
+async def extract_json(file: UploadFile = File(...)):
+    """Extract as JSON"""
+    try:
+        if not file.filename.endswith('.pdf'):
+            raise HTTPException(status_code=400, detail="Only PDF files allowed")
+
+        file_path = UPLOAD_DIR / file.filename
+        contents = await file.read()
+
+        with open(file_path, 'wb') as f:
+            f.write(contents)
+
+        extractor = Page7Extractor(str(file_path))
+
+        if not extractor.extract():
+            return JSONResponse(status_code=400, content={"success": False, "errors": extractor.get_errors()})
+
+        return {"success": True, "data": extractor.get_data()}
+
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+
+
+@app.post("/api/download-json")
+async def download_json(file: UploadFile = File(...)):
+    """Download as JSON"""
+    try:
+        if not file.filename.endswith('.pdf'):
+            raise HTTPException(status_code=400, detail="Only PDF files allowed")
+
+        file_path = UPLOAD_DIR / file.filename
+        contents = await file.read()
+
+        with open(file_path, 'wb') as f:
+            f.write(contents)
+
+        extractor = Page7Extractor(str(file_path))
+
+        if not extractor.extract():
+            raise HTTPException(status_code=400, detail="Extraction failed")
+
+        json_filename = f"extracted_{Path(file.filename).stem}.json"
+        json_path = UPLOAD_DIR / json_filename
+
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(extractor.get_data(), f, ensure_ascii=False, indent=2)
+
+        return FileResponse(path=json_path, filename=json_filename, media_type="application/json")
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/download-csv")
+async def download_csv(file: UploadFile = File(...)):
+    """Download as CSV"""
+    try:
+        if not file.filename.endswith('.pdf'):
+            raise HTTPException(status_code=400, detail="Only PDF files allowed")
+
+        file_path = UPLOAD_DIR / file.filename
+        contents = await file.read()
+
+        with open(file_path, 'wb') as f:
+            f.write(contents)
+
+        extractor = Page7Extractor(str(file_path))
+
+        if not extractor.extract():
+            raise HTTPException(status_code=400, detail="Extraction failed")
+
+        csv_filename = f"extracted_{Path(file.filename).stem}.csv"
+        csv_path = UPLOAD_DIR / csv_filename
+
+        data = extractor.get_data()
+        with open(csv_path, 'w', newline='', encoding='utf-8') as f:
+            writer = csv.DictWriter(f, fieldnames=data.keys())
+            writer.writeheader()
+            writer.writerow(data)
+
+        return FileResponse(path=csv_path, filename=csv_filename, media_type="text/csv")
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 if __name__ == "__main__":
-    main()
+    print("\n" + "=" * 70)
+    print("🚀 FastAPI PDF Extractor Server")
+    print("=" * 70)
+    print("\n📍 Starting server...")
+    print("   URL: http://localhost:8000")
+    print("   API Docs: http://localhost:8000/docs")
+    print("\n✅ Press Ctrl+C to stop\n")
+
+    # Run without reload=True to avoid the warning
+    # reload=False is fine for local development
+    uvicorn.run(app, host="0.0.0.0", port=8000, reload=False)
