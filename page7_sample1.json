@@ -1,0 +1,23 @@
+{
+  "page_number": 7,
+  "source_file": "sample1.pdf",
+  "extraction_status": "success",
+  "fornitura": "6043581153",
+  "bolletta": "323002999455",
+  "scadenza": "5 Giugno 2023",
+  "amount": "27,00",
+  "iban": "IT47H0100501600000000140012",
+  "bic": "BNLIITRR",
+  "account_number": "261323002999455909",
+  "payment_reference": "261323002999455909",
+  "codice_cliente": "261323002999455936",
+  "bank_name": "BANCA NAZIONALE DEL LAVORO SPA",
+  "invoice_date": "16 Maggio 2023",
+  "invoice_day": "16",
+  "invoice_month": "Maggio",
+  "invoice_year": "2023",
+  "customer_name": "DARDIR HAMDI MOHAMED ALI",
+  "customer_address": null,
+  "sia_code": "80004",
+  "payment_due_date": "5 Giugno 2023"
+}
